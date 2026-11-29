@@ -17,7 +17,7 @@ Drop both.
 Weights are NLS custom weights (nlsinfo.org/weights/nlsy79, “Weight IDs”
 tab) built for exactly the IDs in the final sample
 (`customweights/main_ids.txt`), so they reweight just those respondents
-to the population.Stored with 2 implied decimals.
+to the population. Stored with 2 implied decimals.
 
 ``` r
 wts <- read_table("../birthorder_wages/customweights/custom_weights.dat",
@@ -82,7 +82,7 @@ df <- df |>
 
 Hourly pay at job \#1, converted to 2016 dollars with the CPI-U (annual
 average). Keep survey years where respondent was 30-40 and the real wage
-is between 1 and 250, then average the log wage.
+is between 1 and 250, then average their log wage.
 
 ``` r
 cpi <- tibble(
@@ -184,7 +184,7 @@ df |>
 
 Siblings share a mother, so use the median of the siblings’ reports
 within each family. This cuts the noise and fills in siblings who didn’t
-know. Mother’s age at R’s birth outside 14-50 is set to `NA`.
+know. Mother’s age at R’s birth outside 14-50 is set to missing.
 
 ``` r
 df <- df |>

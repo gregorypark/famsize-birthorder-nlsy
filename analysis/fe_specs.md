@@ -19,12 +19,12 @@ are constant within a family and drop out. So does mother’s age at
 birth: it equals the child’s birth year minus the mother’s birth year,
 and those are absorbed by the birth-year dummies and the family FE.
 
-`reg_table` prints coefficients with clustered SEs in parentheses. + p
-\< 0.1, \* p \< 0.05, \*\* p \< 0.01, \*\*\* p \< 0.001.
+`reg_table` prints coefficients with clustered SEs in parentheses. \* p
+\< 0.1, \*\* p \< 0.05, \*\*\* p \< 0.01.
 
 ``` r
 reg_table <- function(models, ...) {
-  modelsummary(models, output = "data.frame", stars = TRUE, fmt = 3,
+  modelsummary(models, output = "data.frame", stars = c("*" = .1, "**" = .05, "***" = .01), fmt = 3,
                gof_map = c("nobs", "r.squared", "r2.within"),
                coef_rename = \(x) x |> str_replace("::", " = ") |> str_replace(":female", " x female"), ...) |>
     mutate(term = if_else(statistic == "std.error", "", term)) |>
@@ -78,7 +78,7 @@ reg_table(list(`4a` = s4a, `4b` = s4b))
 |                  | (0.054)      | (0.050)      |
 | bo = 3 x female  | -0.067       | -0.080       |
 |                  | (0.057)      | (0.055)      |
-| bo = 4 x female  | -0.109+      | -0.105+      |
+| bo = 4 x female  | -0.109\*     | -0.105\*     |
 |                  | (0.059)      | (0.056)      |
 | bo = 5+ x female | -0.040       | -0.051       |
 |                  | (0.057)      | (0.054)      |
@@ -175,7 +175,7 @@ reg_table(list(`4a all` = s4a, `4a drop birth order mismatch` = s4a_bo,
 |  | (0.054) | (0.054) | (0.056) |
 | bo = 3 x female | -0.067 | -0.080 | -0.081 |
 |  | (0.057) | (0.058) | (0.061) |
-| bo = 4 x female | -0.109+ | -0.093 | -0.100 |
+| bo = 4 x female | -0.109\* | -0.093 | -0.100 |
 |  | (0.059) | (0.061) | (0.066) |
 | bo = 5+ x female | -0.040 | -0.045 | -0.025 |
 |  | (0.057) | (0.061) | (0.066) |
@@ -184,3 +184,25 @@ reg_table(list(`4a all` = s4a, `4a drop birth order mismatch` = s4a_bo,
 | Num.Obs. | 3342 | 3076 | 2747 |
 | R2 | 0.684 | 0.682 | 0.683 |
 | R2 Within | 0.077 | 0.073 | 0.076 |
+
+## Paper table
+
+Columns 4a, 4b, and the two checks. Written to `paper/tables/fe.tex`
+with `fixest::etable` (\* p \< 0.1, \*\* p \< 0.05, \*\*\* p \< 0.01).
+
+``` r
+dir.create("../paper/tables", showWarnings = FALSE)
+
+fe_args <- list(list(s4a, s4b, s4a_bo, s4a_clean),
+                dict = c("bo::2" = "Second born", "bo::3" = "Third born", "bo::4" = "Fourth born",
+                         "bo::5+" = "Fifth or later born", female = "Female",
+                         afqt = "AFQT (standardized)", educ = "Years of schooling",
+                         ln_wage = "Log hourly wage", fam_id = "Family", byear = "Birth year"),
+                headers = list(Specification = c("4a", "4b", "4a", "4a"),
+                               Sample = c("All", "All", "Drop order mismatch", "Drop any mismatch")),
+                order = c("%^bo::[^:]*$", "%:female", "%^female$", "%afqt", "%educ"),
+                fitstat = ~ n + r2 + wr2, digits = "r3", digits.stats = 3, se.below = TRUE,
+                signif.code = c("***" = 0.01, "**" = 0.05, "*" = 0.10))
+do.call(etable, c(fe_args, tex = TRUE, float = FALSE, file = "../paper/tables/fe.tex", replace = TRUE))
+do.call(etable, fe_args)
+```

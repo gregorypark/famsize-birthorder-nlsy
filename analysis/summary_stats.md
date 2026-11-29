@@ -10,7 +10,8 @@ full <- read_rds("../birthorder_wages/sample_full.rds") |>
   mutate(sex = if_else(female == 1, "women", "men"))
 ```
 
-Means, SDs, and shares use the custom weights. Counts are unweighted.
+Means, SDs, and shares use the custom weights pulled from
+nlsinfo.org/weights/nlsy79.
 
 ## Who each restriction drops
 
@@ -106,7 +107,7 @@ flow |>
 ## Descriptive statistics
 
 Analysis sample by sex: weighted mean and SD, unweighted N. Wage is the
-geometric mean real hourly wage (2016 dollars), i.e. `exp(ln_wage)`.
+geometric mean real hourly wage (2016 dollars), `exp(ln_wage)`.
 
 ``` r
 analysis |>
@@ -169,7 +170,7 @@ analysis |>
 
 Family size by birth order (pooled, raw counts). Birth order is only
 separately identified from family size because each family size has
-several birth orders in it, so this shows how thin the cells get.
+several birth orders in it.
 
 ``` r
 analysis |>
@@ -259,7 +260,7 @@ analysis |>
 |       1963 | 537 |   491 |
 |       1964 | 433 |   386 |
 
-# Specification 4: Sibling FE sample
+# Sibling FE sample
 
 Families with at least two siblings in the analysis sample. Spec 4 is
 unweighted, so everything here is unweighted.
@@ -319,7 +320,8 @@ fe |>
 | 5+  | 410 |   375 |
 
 Unweighted means for the FE sample next to the full analysis sample. The
-FE sample should look similar apart from coming from bigger families.
+FE sample should look similar apart from coming from bigger families
+(and the correlates of coming from bigger families, eg. AFQT, educ).
 
 ``` r
 analysis |>
@@ -399,3 +401,69 @@ fe |>
 | bo_mismatch | size_mismatch |
 |------------:|--------------:|
 |         110 |           210 |
+
+## Paper table
+
+Weighted mean (SD) by sex for the analysis sample, written to
+`paper/tables/summary.tex`.
+
+``` r
+dir.create("../paper/tables", showWarnings = FALSE)
+
+labels <- c(wage = "Hourly wage (2016 dollars)", ln_wage = "Log hourly wage",
+            n_wage_years = "Wage years, ages 30--40", fam_size = "Family size",
+            birth_order = "Birth order", only_child = "Only child",
+            afqt = "AFQT (standardized)", educ = "Years of schooling",
+            black = "Black", hispanic = "Hispanic", birth_year = "Birth year",
+            mom_educ = "Mother's education", dad_educ = "Father's education",
+            parent_profmgr = "Parent professional/managerial", home_learning = "Home learning materials",
+            mom_age_birth = "Mother's age at birth")
+
+summ <- analysis |>
+  mutate(wage = exp(ln_wage),
+         black = as.integer(race == "black"),
+         hispanic = as.integer(race == "hispanic")) |>
+  select(sex, wt, all_of(names(labels))) |>
+  pivot_longer(-c(sex, wt)) |>
+  filter(!is.na(value)) |>
+  summarise(mean = weighted.mean(value, wt),
+            sd = sqrt(sum(wt * (value - mean)^2) / sum(wt)),
+            .by = c(name, sex)) |>
+  mutate(cell = sprintf("%.2f (%.2f)", mean, sd)) |>
+  select(name, sex, cell) |>
+  pivot_wider(names_from = sex, values_from = cell) |>
+  select(name, men, women) |>
+  mutate(name = factor(name, names(labels), labels)) |>
+  arrange(name)
+
+n_row <- analysis |> count(sex) |> pivot_wider(names_from = sex, values_from = n) |>
+  select(men, women) |>
+  mutate(across(everything(), \(x) format(x, big.mark = ",")), name = "Respondents")
+
+summ_tab <- bind_rows(mutate(summ, name = as.character(name)), n_row)
+
+knitr::kable(summ_tab, format = "latex", booktabs = TRUE, escape = FALSE,
+             col.names = c("", "Men", "Women"), align = "lcc") |>
+  writeLines("../paper/tables/summary.tex")
+knitr::kable(summ_tab, col.names = c("", "Men", "Women"))
+```
+
+|                                | Men            | Women          |
+|:-------------------------------|:---------------|:---------------|
+| Hourly wage (2016 dollars)     | 22.44 (12.31)  | 17.19 (9.57)   |
+| Log hourly wage                | 2.99 (0.49)    | 2.71 (0.51)    |
+| Wage years, ages 30–40         | 6.66 (1.60)    | 6.37 (1.71)    |
+| Family size                    | 4.27 (2.31)    | 4.37 (2.30)    |
+| Birth order                    | 2.87 (1.94)    | 2.90 (1.93)    |
+| Only child                     | 0.04 (0.19)    | 0.03 (0.18)    |
+| AFQT (standardized)            | 0.30 (0.97)    | 0.34 (0.86)    |
+| Years of schooling             | 13.33 (2.58)   | 13.59 (2.40)   |
+| Black                          | 0.13 (0.34)    | 0.14 (0.35)    |
+| Hispanic                       | 0.06 (0.24)    | 0.06 (0.24)    |
+| Birth year                     | 1960.53 (2.27) | 1960.44 (2.28) |
+| Mother’s education             | 11.65 (2.77)   | 11.52 (2.74)   |
+| Father’s education             | 11.87 (3.65)   | 11.71 (3.48)   |
+| Parent professional/managerial | 0.29 (0.45)    | 0.27 (0.44)    |
+| Home learning materials        | 2.24 (0.91)    | 2.26 (0.91)    |
+| Mother’s age at birth          | 26.47 (6.21)   | 26.13 (6.19)   |
+| Respondents                    | 3,768          | 3,727          |

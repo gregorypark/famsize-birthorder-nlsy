@@ -12,7 +12,7 @@ full <- read_rds("../birthorder_wages/sample_full.rds") |>
   mutate(sex = if_else(female == 1, "women", "men"))
 ```
 
-Means, SDs, and shares use the custom weights. Counts are unweighted.
+Means, SDs, and shares use the custom weights pulled from nlsinfo.org/weights/nlsy79.
 
 ## Who each restriction drops
 
@@ -65,7 +65,7 @@ flow |>
 
 ## Descriptive statistics
 
-Analysis sample by sex: weighted mean and SD, unweighted N. Wage is the geometric mean real hourly wage (2016 dollars), i.e. `exp(ln_wage)`.
+Analysis sample by sex: weighted mean and SD, unweighted N. Wage is the geometric mean real hourly wage (2016 dollars), `exp(ln_wage)`.
 
 ```{r}
 analysis |>
@@ -99,7 +99,7 @@ analysis |>
   knitr::kable(digits = 3)
 ```
 
-Family size by birth order (pooled, raw counts). Birth order is only separately identified from family size because each family size has several birth orders in it, so this shows how thin the cells get.
+Family size by birth order (pooled, raw counts). Birth order is only separately identified from family size because each family size has several birth orders in it.
 
 ```{r}
 analysis |>
@@ -149,7 +149,7 @@ analysis |>
   knitr::kable()
 ```
 
-# Specification 4: Sibling FE sample
+# Sibling FE sample
 
 Families with at least two siblings in the analysis sample. Spec 4 is unweighted, so everything here is unweighted.
 
@@ -185,7 +185,7 @@ fe |>
   knitr::kable()
 ```
 
-Unweighted means for the FE sample next to the full analysis sample. The FE sample should look similar apart from coming from bigger families.
+Unweighted means for the FE sample next to the full analysis sample. The FE sample should look similar apart from coming from bigger families (and the correlates of coming from bigger families, eg. AFQT, educ).
 
 ```{r}
 analysis |>
@@ -225,4 +225,49 @@ fe |>
             size_mismatch = n_distinct(fam_size) > 1, .by = fam_id) |>
   summarise(bo_mismatch = sum(bo_mismatch), size_mismatch = sum(size_mismatch)) |>
   knitr::kable()
+```
+
+## Paper table
+
+Weighted mean (SD) by sex for the analysis sample, written to `paper/tables/summary.tex`.
+
+```{r}
+dir.create("../paper/tables", showWarnings = FALSE)
+
+labels <- c(wage = "Hourly wage (2016 dollars)", ln_wage = "Log hourly wage",
+            n_wage_years = "Wage years, ages 30--40", fam_size = "Family size",
+            birth_order = "Birth order", only_child = "Only child",
+            afqt = "AFQT (standardized)", educ = "Years of schooling",
+            black = "Black", hispanic = "Hispanic", birth_year = "Birth year",
+            mom_educ = "Mother's education", dad_educ = "Father's education",
+            parent_profmgr = "Parent professional/managerial", home_learning = "Home learning materials",
+            mom_age_birth = "Mother's age at birth")
+
+summ <- analysis |>
+  mutate(wage = exp(ln_wage),
+         black = as.integer(race == "black"),
+         hispanic = as.integer(race == "hispanic")) |>
+  select(sex, wt, all_of(names(labels))) |>
+  pivot_longer(-c(sex, wt)) |>
+  filter(!is.na(value)) |>
+  summarise(mean = weighted.mean(value, wt),
+            sd = sqrt(sum(wt * (value - mean)^2) / sum(wt)),
+            .by = c(name, sex)) |>
+  mutate(cell = sprintf("%.2f (%.2f)", mean, sd)) |>
+  select(name, sex, cell) |>
+  pivot_wider(names_from = sex, values_from = cell) |>
+  select(name, men, women) |>
+  mutate(name = factor(name, names(labels), labels)) |>
+  arrange(name)
+
+n_row <- analysis |> count(sex) |> pivot_wider(names_from = sex, values_from = n) |>
+  select(men, women) |>
+  mutate(across(everything(), \(x) format(x, big.mark = ",")), name = "Respondents")
+
+summ_tab <- bind_rows(mutate(summ, name = as.character(name)), n_row)
+
+knitr::kable(summ_tab, format = "latex", booktabs = TRUE, escape = FALSE,
+             col.names = c("", "Men", "Women"), align = "lcc") |>
+  writeLines("../paper/tables/summary.tex")
+knitr::kable(summ_tab, col.names = c("", "Men", "Women"))
 ```
