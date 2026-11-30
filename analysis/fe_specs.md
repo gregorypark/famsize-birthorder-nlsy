@@ -185,6 +185,61 @@ reg_table(list(`4a all` = s4a, `4a drop birth order mismatch` = s4a_bo,
 | R2 | 0.684 | 0.682 | 0.683 |
 | R2 Within | 0.077 | 0.073 | 0.076 |
 
+Weighted vs unweighted (Solon, Haider, and Wooldridge 2015): 4a with the
+custom weights from the full analysis sample. If the estimates are
+close, the weighting choice doesn’t matter much.
+
+``` r
+s4a_wt <- feols(ln_wage ~ i(bo, ref = "1") + i(bo, female, ref = "1") + female | fam_id + byear,
+                fe, cluster = ~fam_id, weights = ~wt)
+```
+
+    ## NOTE: 61/0 fixed-effect singletons were removed (61 observations).
+
+``` r
+reg_table(list(`4a unweighted` = s4a, `4a weighted` = s4a_wt))
+```
+
+| term             | 4a unweighted | 4a weighted  |
+|:-----------------|:--------------|:-------------|
+| bo = 2           | -0.016        | -0.016       |
+|                  | (0.036)       | (0.041)      |
+| bo = 3           | -0.046        | -0.037       |
+|                  | (0.044)       | (0.052)      |
+| bo = 4           | -0.043        | -0.010       |
+|                  | (0.054)       | (0.067)      |
+| bo = 5+          | -0.038        | -0.016       |
+|                  | (0.064)       | (0.076)      |
+| bo = 2 x female  | -0.039        | -0.045       |
+|                  | (0.054)       | (0.062)      |
+| bo = 3 x female  | -0.067        | -0.074       |
+|                  | (0.057)       | (0.065)      |
+| bo = 4 x female  | -0.109\*      | -0.154\*\*   |
+|                  | (0.059)       | (0.071)      |
+| bo = 5+ x female | -0.040        | -0.066       |
+|                  | (0.057)       | (0.068)      |
+| female           | -0.164\*\*\*  | -0.162\*\*\* |
+|                  | (0.043)       | (0.049)      |
+| Num.Obs.         | 3342          | 3342         |
+| R2               | 0.684         | 0.692        |
+| R2 Within        | 0.077         | 0.083        |
+
+``` r
+bind_rows(unweighted = women(s4a), weighted = women(s4a_wt), .id = "model") |>
+  knitr::kable(digits = 3)
+```
+
+| model      | bo  |    est |    se |     p |
+|:-----------|:----|-------:|------:|------:|
+| unweighted | 2   | -0.054 | 0.038 | 0.155 |
+| unweighted | 3   | -0.113 | 0.047 | 0.017 |
+| unweighted | 4   | -0.153 | 0.056 | 0.007 |
+| unweighted | 5+  | -0.078 | 0.068 | 0.249 |
+| weighted   | 2   | -0.061 | 0.046 | 0.177 |
+| weighted   | 3   | -0.111 | 0.057 | 0.052 |
+| weighted   | 4   | -0.164 | 0.070 | 0.019 |
+| weighted   | 5+  | -0.082 | 0.083 | 0.321 |
+
 ## Paper table
 
 Columns 4a, 4b, and the two checks. Written to `paper/tables/fe.tex`

@@ -197,15 +197,15 @@ lin_test <- list(
   `2b` = ln_wage ~ i(bo, ref = "1") + fam_size + only_child + i(fam_size_cat, ref = c("1", "2")) + ..bg |
     byear + mom_age_cat)
 
-imap(lin_test, \(f, spec) {
+lin_res <- imap(lin_test, \(f, spec) {
   map(c(men = "men", women = "women"), \(s) {
     w <- wald(feols(f, filter(m, sex == s), weights = ~wt, cluster = ~fam_id),
               keep = "^fam_size_cat::", print = FALSE)
     tibble(spec = spec, F = w$stat, df = w$df1, p = w$p)
   }) |> bind_rows(.id = "sex")
 }) |>
-  bind_rows() |>
-  knitr::kable(digits = 3)
+  bind_rows()
+knitr::kable(lin_res, digits = 3)
 ```
 
 | sex   | spec |     F |  df |     p |
@@ -368,12 +368,12 @@ map(ovb, \(x) add_row(x, term = "sum", contribution = sum(x$contribution))) |>
 | women | sum     |         |         |      -0.0059 |
 
 ``` r
-tibble(sex = c("men", "women"),
+omega <- tibble(sex = c("men", "women"),
        omega_2a = map_dbl(s2a, \(x) coef(x)["fam_size"]),
        omega_2b = map_dbl(s2b, \(x) coef(x)["fam_size"]),
        change = omega_2a - omega_2b,
-       check = map_dbl(ovb, \(x) sum(x$contribution))) |>
-  knitr::kable(digits = 4)
+       check = map_dbl(ovb, \(x) sum(x$contribution)))
+knitr::kable(omega, digits = 4)
 ```
 
 | sex   | omega_2a | omega_2b |  change |   check |
@@ -513,8 +513,8 @@ reg_table(by_sex(`2b no only` = s2b_no, `ext no only` = ext_no, `ext dummies` = 
 
 ## Paper tables
 
-One table per sex, columns 1, 2a, 2b, 3a, 3b. Background controls are
-included but not shown. Written to `paper/tables/` as LaTeX with
+Main tables: one per sex, columns 1, 2a, 2b, 3a, 3b. Background controls
+are included but not shown. Written to `paper/tables/` as LaTeX with
 `fixest::etable`, which uses \* p \< 0.1, \*\* p \< 0.05, \*\*\* p \<
 0.01.
 
@@ -549,4 +549,61 @@ Table 2, women:
 
 ``` r
 paper_table(2, "../paper/tables/ols_women.tex")
+```
+
+Robustness table for 2b: full sample, complete case (no missing controls
+or AFQT), and no mother’s age dummies, by sex. Written to
+`paper/tables/robust.tex`.
+
+``` r
+rob_args <- list(list(s2b[[1]], s2b_cc[[1]], s2b_nomom[[1]], s2b[[2]], s2b_cc[[2]], s2b_nomom[[2]]),
+                 dict = dict,
+                 headers = list(Sex = list(Men = 3, Women = 3)),
+                 keep = c("%^fam_size$", "%^only_child$", "%^bo::"),
+                 order = c("%fam_size", "%only_child", "%bo::"),
+                 extralines = list("Complete cases only" = rep(c("No", "Yes", "No"), 2)),
+                 fitstat = ~ n + r2, digits = "r3", digits.stats = 3, se.below = TRUE,
+                 signif.code = c("***" = 0.01, "**" = 0.05, "*" = 0.10))
+do.call(etable, c(rob_args, tex = TRUE, float = FALSE, file = "../paper/tables/robust.tex", replace = TRUE))
+```
+
+Linearity test table, written to `paper/tables/lintest.tex`.
+
+``` r
+lin_res |>
+  mutate(cell = sprintf("%.2f [%.3f]", F, p)) |>
+  select(spec, sex, cell) |>
+  pivot_wider(names_from = sex, values_from = cell) |>
+  mutate(spec = paste("Specification", spec)) |>
+  knitr::kable(format = "latex", booktabs = TRUE, escape = FALSE, align = "lcc",
+               col.names = c("", "Men", "Women")) |>
+  writeLines("../paper/tables/lintest.tex")
+```
+
+OVB table: the 2a-to-2b decomposition of the family size coefficient, by
+sex. Written to `paper/tables/ovb.tex`.
+
+``` r
+f3 <- \(x) sprintf("%.3f", x)
+f4 <- \(x) sprintf("%.4f", x)
+ovb_rows <- map(ovb, \(x) {
+  tibble(term = c("Second born", "Third born", "Fourth born", "Fifth or later born"),
+         beta = f3(x$beta_2b), pi = f3(x$pi), contribution = f4(x$contribution))
+}) |>
+  bind_cols(.name_repair = "minimal")
+ovb_rows <- ovb_rows[, c(1, 2, 3, 4, 6, 7, 8)]
+names(ovb_rows) <- c("term", "beta_m", "pi_m", "c_m", "beta_w", "pi_w", "c_w")
+
+summary_rows <- tibble(
+  term = c("Sum: $\\omega_{2a} - \\omega_{2b}$", "$\\omega_{2a}$", "$\\omega_{2b}$"),
+  beta_m = "", pi_m = "", c_m = f4(c(omega$check[1], omega$omega_2a[1], omega$omega_2b[1])),
+  beta_w = "", pi_w = "", c_w = f4(c(omega$check[2], omega$omega_2a[2], omega$omega_2b[2])))
+
+bind_rows(ovb_rows, summary_rows) |>
+  knitr::kable(format = "latex", booktabs = TRUE, escape = FALSE, align = "lcccccc",
+               col.names = c("", "$\\beta_k$", "$\\pi_k$", "$\\beta_k \\pi_k$",
+                             "$\\beta_k$", "$\\pi_k$", "$\\beta_k \\pi_k$"),
+               linesep = c("", "", "", "\\midrule", "", "")) |>
+  kableExtra::add_header_above(c(" " = 1, "Men" = 3, "Women" = 3)) |>
+  writeLines("../paper/tables/ovb.tex")
 ```

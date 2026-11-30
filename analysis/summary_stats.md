@@ -402,10 +402,10 @@ fe |>
 |------------:|--------------:|
 |         110 |           210 |
 
-## Paper table
+## Paper tables
 
-Weighted mean (SD) by sex for the analysis sample, written to
-`paper/tables/summary.tex`.
+Summary table: weighted mean (SD) by sex for the analysis sample,
+written to `paper/tables/summary.tex`.
 
 ``` r
 dir.create("../paper/tables", showWarnings = FALSE)
@@ -445,25 +445,32 @@ summ_tab <- bind_rows(mutate(summ, name = as.character(name)), n_row)
 knitr::kable(summ_tab, format = "latex", booktabs = TRUE, escape = FALSE,
              col.names = c("", "Men", "Women"), align = "lcc") |>
   writeLines("../paper/tables/summary.tex")
-knitr::kable(summ_tab, col.names = c("", "Men", "Women"))
 ```
 
-|                                | Men            | Women          |
-|:-------------------------------|:---------------|:---------------|
-| Hourly wage (2016 dollars)     | 22.44 (12.31)  | 17.19 (9.57)   |
-| Log hourly wage                | 2.99 (0.49)    | 2.71 (0.51)    |
-| Wage years, ages 30–40         | 6.66 (1.60)    | 6.37 (1.71)    |
-| Family size                    | 4.27 (2.31)    | 4.37 (2.30)    |
-| Birth order                    | 2.87 (1.94)    | 2.90 (1.93)    |
-| Only child                     | 0.04 (0.19)    | 0.03 (0.18)    |
-| AFQT (standardized)            | 0.30 (0.97)    | 0.34 (0.86)    |
-| Years of schooling             | 13.33 (2.58)   | 13.59 (2.40)   |
-| Black                          | 0.13 (0.34)    | 0.14 (0.35)    |
-| Hispanic                       | 0.06 (0.24)    | 0.06 (0.24)    |
-| Birth year                     | 1960.53 (2.27) | 1960.44 (2.28) |
-| Mother’s education             | 11.65 (2.77)   | 11.52 (2.74)   |
-| Father’s education             | 11.87 (3.65)   | 11.71 (3.48)   |
-| Parent professional/managerial | 0.29 (0.45)    | 0.27 (0.44)    |
-| Home learning materials        | 2.24 (0.91)    | 2.26 (0.91)    |
-| Mother’s age at birth          | 26.47 (6.21)   | 26.13 (6.19)   |
-| Respondents                    | 3,768          | 3,727          |
+Retention table, written to `paper/tables/attrition.tex`: of those with
+family info and no twins, how many there are and the share with at least
+three wage years, by birth order and by whether father’s education is
+missing (usually no father in the home).
+
+``` r
+retain <- full |>
+  filter(has_fam, !twin_fam) |>
+  mutate(kept = n_wage_years >= 3)
+
+retain_rows <- bind_rows(
+  retain |> arrange(bo) |> mutate(group = paste("Birth order", bo)),
+  retain |> mutate(group = if_else(is.na(dad_educ), "Father's education missing", "Father's education reported")),
+  retain |> mutate(group = "All")) |>
+  mutate(group = fct_inorder(group)) |>
+  summarise(n = n(), share = mean(kept), .by = c(group, sex)) |>
+  mutate(n = format(n, big.mark = ","), share = sprintf("%.3f", share)) |>
+  pivot_wider(names_from = sex, values_from = c(n, share)) |>
+  arrange(group) |>
+  select(group, n_men, share_men, n_women, share_women)
+
+knitr::kable(retain_rows, format = "latex", booktabs = TRUE, escape = FALSE, align = "lcccc",
+             col.names = c("", "N", "Share kept", "N", "Share kept"),
+             linesep = c("", "", "", "", "\\addlinespace", "", "\\addlinespace", "")) |>
+  kableExtra::add_header_above(c(" " = 1, "Men" = 2, "Women" = 2)) |>
+  writeLines("../paper/tables/attrition.tex")
+```

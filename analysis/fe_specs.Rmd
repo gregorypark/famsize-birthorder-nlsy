@@ -90,6 +90,16 @@ reg_table(list(`4a all` = s4a, `4a drop birth order mismatch` = s4a_bo,
                `4a drop any mismatch` = s4a_clean))
 ```
 
+Weighted vs unweighted (Solon, Haider, and Wooldridge 2015): 4a with the custom weights from the full analysis sample. If the estimates are close, the weighting choice doesn't matter much.
+
+```{r}
+s4a_wt <- feols(ln_wage ~ i(bo, ref = "1") + i(bo, female, ref = "1") + female | fam_id + byear,
+                fe, cluster = ~fam_id, weights = ~wt)
+reg_table(list(`4a unweighted` = s4a, `4a weighted` = s4a_wt))
+bind_rows(unweighted = women(s4a), weighted = women(s4a_wt), .id = "model") |>
+  knitr::kable(digits = 3)
+```
+
 ## Paper table
 
 Columns 4a, 4b, and the two checks. Written to `paper/tables/fe.tex` with `fixest::etable` (* p < 0.1, ** p < 0.05, *** p < 0.01).

@@ -227,11 +227,11 @@ fe |>
   knitr::kable()
 ```
 
-## Paper table
+## Paper tables
 
-Weighted mean (SD) by sex for the analysis sample, written to `paper/tables/summary.tex`.
+Summary table: weighted mean (SD) by sex for the analysis sample, written to `paper/tables/summary.tex`.
 
-```{r}
+```{r, echo=TRUE, results='hide'}
 dir.create("../paper/tables", showWarnings = FALSE)
 
 labels <- c(wage = "Hourly wage (2016 dollars)", ln_wage = "Log hourly wage",
@@ -269,5 +269,29 @@ summ_tab <- bind_rows(mutate(summ, name = as.character(name)), n_row)
 knitr::kable(summ_tab, format = "latex", booktabs = TRUE, escape = FALSE,
              col.names = c("", "Men", "Women"), align = "lcc") |>
   writeLines("../paper/tables/summary.tex")
-knitr::kable(summ_tab, col.names = c("", "Men", "Women"))
+```
+
+Retention table, written to `paper/tables/attrition.tex`: of those with family info and no twins, how many there are and the share with at least three wage years, by birth order and by whether father's education is missing (usually no father in the home).
+
+```{r, echo=TRUE, results='hide'}
+retain <- full |>
+  filter(has_fam, !twin_fam) |>
+  mutate(kept = n_wage_years >= 3)
+
+retain_rows <- bind_rows(
+  retain |> arrange(bo) |> mutate(group = paste("Birth order", bo)),
+  retain |> mutate(group = if_else(is.na(dad_educ), "Father's education missing", "Father's education reported")),
+  retain |> mutate(group = "All")) |>
+  mutate(group = fct_inorder(group)) |>
+  summarise(n = n(), share = mean(kept), .by = c(group, sex)) |>
+  mutate(n = format(n, big.mark = ","), share = sprintf("%.3f", share)) |>
+  pivot_wider(names_from = sex, values_from = c(n, share)) |>
+  arrange(group) |>
+  select(group, n_men, share_men, n_women, share_women)
+
+knitr::kable(retain_rows, format = "latex", booktabs = TRUE, escape = FALSE, align = "lcccc",
+             col.names = c("", "N", "Share kept", "N", "Share kept"),
+             linesep = c("", "", "", "", "\\addlinespace", "", "\\addlinespace", "")) |>
+  kableExtra::add_header_above(c(" " = 1, "Men" = 2, "Women" = 2)) |>
+  writeLines("../paper/tables/attrition.tex")
 ```
