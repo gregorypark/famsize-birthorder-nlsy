@@ -142,7 +142,7 @@ analysis |>
 | birth_year     |    1960.44 |  1960.53 |     2.28 |   2.27 |    3727 |  3768 |
 | mom_educ       |      11.52 |    11.65 |     2.74 |   2.77 |    3533 |  3493 |
 | dad_educ       |      11.71 |    11.87 |     3.48 |   3.65 |    3194 |  3238 |
-| parent_profmgr |       0.27 |     0.29 |     0.44 |   0.45 |    3727 |  3768 |
+| parent_profmgr |       0.29 |     0.31 |     0.45 |   0.46 |    3420 |  3461 |
 | home_learning  |       2.26 |     2.24 |     0.91 |   0.91 |    3702 |  3734 |
 | mom_age_birth  |      26.13 |    26.47 |     6.19 |   6.21 |    3499 |  3428 |
 
@@ -226,19 +226,20 @@ Controls missing in the analysis sample, and how many have every control
 ``` r
 analysis |>
   summarise(n = n(),
-            complete = sum(!is.na(afqt) & !is.na(mom_educ) & !is.na(dad_educ) & !is.na(home_learning)),
+            complete = sum(!is.na(afqt) & !is.na(mom_educ) & !is.na(dad_educ) & !is.na(parent_profmgr) & !is.na(home_learning)),
             afqt = sum(is.na(afqt)),
             mom_educ = sum(is.na(mom_educ)),
             dad_educ = sum(is.na(dad_educ)),
+            parent_profmgr = sum(is.na(parent_profmgr)),
             home_learning = sum(is.na(home_learning)),
             .by = sex) |>
   knitr::kable()
 ```
 
-| sex   |    n | complete | afqt | mom_educ | dad_educ | home_learning |
-|:------|-----:|---------:|-----:|---------:|---------:|--------------:|
-| women | 3727 |     2993 |  134 |      194 |      533 |            25 |
-| men   | 3768 |     2959 |  185 |      275 |      530 |            34 |
+| sex   |    n | complete | afqt | mom_educ | dad_educ | parent_profmgr | home_learning |
+|:------|-----:|---------:|-----:|---------:|---------:|---------------:|--------------:|
+| women | 3727 |     2774 |  134 |      194 |      533 |            307 |            25 |
+| men   | 3768 |     2737 |  185 |      275 |      530 |            307 |            34 |
 
 ## Birth cohorts
 
@@ -353,7 +354,7 @@ analysis |>
 | birth_year     | 1960.62 | 1960.98 | 1960.29 |
 | mom_educ       |   10.84 |   10.87 |   10.80 |
 | dad_educ       |   10.93 |   10.90 |   10.95 |
-| parent_profmgr |    0.22 |    0.22 |    0.21 |
+| parent_profmgr |    0.24 |    0.24 |    0.23 |
 | home_learning  |    2.02 |    2.04 |    2.01 |
 
 Gap between oldest and youngest sibling respondent’s birth year within
@@ -440,10 +441,28 @@ n_row <- analysis |> count(sex) |> pivot_wider(names_from = sex, values_from = n
   select(men, women) |>
   mutate(across(everything(), \(x) format(x, big.mark = ",")), name = "Respondents")
 
-summ_tab <- bind_rows(mutate(summ, name = as.character(name)), n_row)
+# Raw log wage by birth order (weighted mean, SD), no controls
+bo_rows <- analysis |>
+  summarise(mean = weighted.mean(ln_wage, wt),
+            sd = sqrt(sum(wt * (ln_wage - mean)^2) / sum(wt)),
+            .by = c(bo, sex)) |>
+  mutate(cell = sprintf("%.2f (%.2f)", mean, sd),
+         name = paste0("\\quad ", c("1" = "First born", "2" = "Second born", "3" = "Third born",
+                                     "4" = "Fourth born", "5+" = "Fifth or later born")[as.character(bo)])) |>
+  arrange(bo) |>
+  select(name, sex, cell) |>
+  pivot_wider(names_from = sex, values_from = cell) |>
+  select(name, men, women)
+
+bo_header <- tibble(name = "\\textit{Log hourly wage by birth order}", men = "", women = "")
+
+summ_tab <- bind_rows(mutate(summ, name = as.character(name)), bo_header, bo_rows, n_row)
+
+summ_linesep <- rep("", nrow(summ_tab))
+summ_linesep[c(5, 10, 15, 16, nrow(summ_tab) - 1)] <- "\\addlinespace"
 
 knitr::kable(summ_tab, format = "latex", booktabs = TRUE, escape = FALSE,
-             col.names = c("", "Men", "Women"), align = "lcc") |>
+             col.names = c("", "Men", "Women"), align = "lcc", linesep = summ_linesep) |>
   writeLines("../paper/tables/summary.tex")
 ```
 

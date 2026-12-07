@@ -13,11 +13,11 @@ analysis <- read_rds("../birthorder_wages/analysis.rds") |>
          mom_age_cat = fct_na_value_to_level(mom_age_cat, "missing"))
 
 m <- analysis |>
-  mutate(across(c(afqt, mom_educ, dad_educ, home_learning), list(miss = ~ as.integer(is.na(.x)))),
-         across(c(afqt, mom_educ, dad_educ, home_learning), ~ replace_na(.x, 0)))
+  mutate(across(c(afqt, mom_educ, dad_educ, parent_profmgr, home_learning), list(miss = ~ as.integer(is.na(.x)))),
+         across(c(afqt, mom_educ, dad_educ, parent_profmgr, home_learning), ~ replace_na(.x, 0)))
 
 setFixest_fml(..bg = ~ race + mom_educ + dad_educ + parent_profmgr + home_learning +
-                mom_educ_miss + dad_educ_miss + home_learning_miss,
+                mom_educ_miss + dad_educ_miss + parent_profmgr_miss + home_learning_miss,
               ..med = ~ afqt + educ + afqt_miss)
 
 dir.create("../paper/figures", showWarnings = FALSE)
@@ -100,7 +100,7 @@ pred |> select(size, bo, est, se) |> knitr::kable(digits = 3)
 | 2 children  | 1   |  0.000 | 0.000 |
 | 2 children  | 2   | -0.025 | 0.018 |
 | 3 children  | 1   | -0.029 | 0.024 |
-| 3 children  | 2   | -0.055 | 0.030 |
+| 3 children  | 2   | -0.054 | 0.030 |
 | 3 children  | 3   | -0.066 | 0.030 |
 | 4 children  | 1   | -0.025 | 0.026 |
 | 4 children  | 2   | -0.050 | 0.030 |
@@ -109,13 +109,13 @@ pred |> select(size, bo, est, se) |> knitr::kable(digits = 3)
 | 5 children  | 1   | -0.067 | 0.028 |
 | 5 children  | 2   | -0.092 | 0.032 |
 | 5 children  | 3   | -0.104 | 0.030 |
-| 5 children  | 4   | -0.088 | 0.031 |
+| 5 children  | 4   | -0.087 | 0.031 |
 | 5 children  | 5+  | -0.105 | 0.033 |
 | 6+ children | 1   | -0.082 | 0.028 |
 | 6+ children | 2   | -0.107 | 0.032 |
-| 6+ children | 3   | -0.119 | 0.031 |
+| 6+ children | 3   | -0.118 | 0.031 |
 | 6+ children | 4   | -0.102 | 0.031 |
-| 6+ children | 5+  | -0.120 | 0.029 |
+| 6+ children | 5+  | -0.119 | 0.029 |
 
 ``` r
 fig_a <- ggplot(pred, aes(bo, est, group = size)) +

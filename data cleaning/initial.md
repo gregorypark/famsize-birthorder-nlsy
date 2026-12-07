@@ -229,8 +229,15 @@ NLSY missing codes: -1 refused, -2 don’t know, -3 invalid skip, -4 valid
 skip, -5 non-interview. No real value in this set of variables should be
 negative, so set all negatives to `NA`. Wages are stored in cents.
 
+Occupation at 14 is a valid skip (-4) when there was no adult of that
+sex in the household or they didn’t work for pay. That’s a real “not
+professional/managerial”, unlike refused/don’t know/invalid skip, so
+flag it before the negatives become `NA`.
+
 ``` r
 df <- df |>
+  mutate(adult_fem_occ_skip = adult_fem_occ_age14 == -4,
+         adult_male_occ_skip = adult_male_occ_age14 == -4) |>
   mutate(across(everything(), ~ if_else(.x < 0, NA, .x)),
          across(starts_with("wage"), ~ .x / 100))
 ```

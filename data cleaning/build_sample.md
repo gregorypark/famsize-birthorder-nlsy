@@ -135,15 +135,27 @@ df <- left_join(df, educ, by = "id")
 ## Controls
 
 Professional/managerial = 1970 Census occupation codes 1-245 for the
-adult woman or man in the household at 14 (no working adult counts as
-0).
+adult woman or man in the household at 14. For each adult: 1 if a
+professional/managerial code, 0 if another code or a valid skip (no such
+adult, or they didn’t work for pay), `NA` if refused/don’t know/invalid
+skip. `parent_profmgr` is 1 if either adult is 1, 0 if both are 0, and
+`NA` otherwise (neither is professional but at least one occupation is
+unknown).
 
 ``` r
+adult_prof <- function(occ, skip) {
+  case_when(occ %in% 1:245 ~ 1L, !is.na(occ) | skip ~ 0L, .default = NA)
+}
+
 df <- df |>
   mutate(female = as.integer(sex == 2),
          race = factor(race, levels = c(3, 1, 2), labels = c("nbnh", "hispanic", "black")),
          byear = factor(birth_year),
-         parent_profmgr = as.integer(adult_fem_occ_age14 %in% 1:245 | adult_male_occ_age14 %in% 1:245),
+         fem_prof = adult_prof(adult_fem_occ_age14, adult_fem_occ_skip),
+         male_prof = adult_prof(adult_male_occ_age14, adult_male_occ_skip),
+         parent_profmgr = case_when(fem_prof == 1 | male_prof == 1 ~ 1L,
+                                    fem_prof == 0 & male_prof == 0 ~ 0L,
+                                    .default = NA),
          home_learning = magazines_age14 + newspapers_age14 + libcard_age14)
 ```
 

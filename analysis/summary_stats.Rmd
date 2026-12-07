@@ -131,10 +131,11 @@ Controls missing in the analysis sample, and how many have every control (the sa
 ```{r}
 analysis |>
   summarise(n = n(),
-            complete = sum(!is.na(afqt) & !is.na(mom_educ) & !is.na(dad_educ) & !is.na(home_learning)),
+            complete = sum(!is.na(afqt) & !is.na(mom_educ) & !is.na(dad_educ) & !is.na(parent_profmgr) & !is.na(home_learning)),
             afqt = sum(is.na(afqt)),
             mom_educ = sum(is.na(mom_educ)),
             dad_educ = sum(is.na(dad_educ)),
+            parent_profmgr = sum(is.na(parent_profmgr)),
             home_learning = sum(is.na(home_learning)),
             .by = sex) |>
   knitr::kable()
@@ -264,10 +265,28 @@ n_row <- analysis |> count(sex) |> pivot_wider(names_from = sex, values_from = n
   select(men, women) |>
   mutate(across(everything(), \(x) format(x, big.mark = ",")), name = "Respondents")
 
-summ_tab <- bind_rows(mutate(summ, name = as.character(name)), n_row)
+# Raw log wage by birth order (weighted mean, SD), no controls
+bo_rows <- analysis |>
+  summarise(mean = weighted.mean(ln_wage, wt),
+            sd = sqrt(sum(wt * (ln_wage - mean)^2) / sum(wt)),
+            .by = c(bo, sex)) |>
+  mutate(cell = sprintf("%.2f (%.2f)", mean, sd),
+         name = paste0("\\quad ", c("1" = "First born", "2" = "Second born", "3" = "Third born",
+                                     "4" = "Fourth born", "5+" = "Fifth or later born")[as.character(bo)])) |>
+  arrange(bo) |>
+  select(name, sex, cell) |>
+  pivot_wider(names_from = sex, values_from = cell) |>
+  select(name, men, women)
+
+bo_header <- tibble(name = "\\textit{Log hourly wage by birth order}", men = "", women = "")
+
+summ_tab <- bind_rows(mutate(summ, name = as.character(name)), bo_header, bo_rows, n_row)
+
+summ_linesep <- rep("", nrow(summ_tab))
+summ_linesep[c(5, 10, 15, 16, nrow(summ_tab) - 1)] <- "\\addlinespace"
 
 knitr::kable(summ_tab, format = "latex", booktabs = TRUE, escape = FALSE,
-             col.names = c("", "Men", "Women"), align = "lcc") |>
+             col.names = c("", "Men", "Women"), align = "lcc", linesep = summ_linesep) |>
   writeLines("../paper/tables/summary.tex")
 ```
 

@@ -21,11 +21,11 @@ Dropping anyone missing a control loses about 20% of the sample (mostly father's
 
 ```{r}
 m <- analysis |>
-  mutate(across(c(afqt, mom_educ, dad_educ, home_learning), list(miss = ~ as.integer(is.na(.x)))),
-         across(c(afqt, mom_educ, dad_educ, home_learning), ~ replace_na(.x, 0)))
+  mutate(across(c(afqt, mom_educ, dad_educ, parent_profmgr, home_learning), list(miss = ~ as.integer(is.na(.x)))),
+         across(c(afqt, mom_educ, dad_educ, parent_profmgr, home_learning), ~ replace_na(.x, 0)))
 
 setFixest_fml(..bg = ~ race + mom_educ + dad_educ + parent_profmgr + home_learning +
-                mom_educ_miss + dad_educ_miss + home_learning_miss,
+                mom_educ_miss + dad_educ_miss + parent_profmgr_miss + home_learning_miss,
               ..med = ~ afqt + educ + afqt_miss)
 ```
 
@@ -323,4 +323,20 @@ bind_rows(ovb_rows, summary_rows) |>
                linesep = c("", "", "", "\\midrule", "", "")) |>
   kableExtra::add_header_above(c(" " = 1, "Men" = 3, "Women" = 3)) |>
   writeLines("../paper/tables/ovb.tex")
+```
+
+Booth-Kee table: the index model with and without only children, and the early/late dummies, by sex. Written to `paper/tables/bk.tex`.
+
+```{r, echo=TRUE, results='hide'}
+bk_dict <- c(dict, bk_index = "Birth order index", bk_early = "Early born (index $<$ 0.8)",
+             bk_late = "Late born (index $>$ 1.2)")
+bk_args <- list(list(ext[[1]], ext_no[[1]], ext_dum[[1]], ext[[2]], ext_no[[2]], ext_dum[[2]]),
+                dict = bk_dict,
+                headers = list(Sex = list(Men = 3, Women = 3)),
+                keep = c("%^bk_index$", "%^bk_early$", "%^bk_late$", "%^fam_size$", "%^only_child$"),
+                order = c("%bk_index", "%bk_early", "%bk_late", "%fam_size", "%only_child"),
+                extralines = list("Only children included" = rep(c("Yes", "No", "No"), 2)),
+                fitstat = ~ n + r2, digits = "r3", digits.stats = 3, se.below = TRUE,
+                signif.code = c("***" = 0.01, "**" = 0.05, "*" = 0.10))
+do.call(etable, c(bk_args, tex = TRUE, float = FALSE, file = "../paper/tables/bk.tex", replace = TRUE))
 ```

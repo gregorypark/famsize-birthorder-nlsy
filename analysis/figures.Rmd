@@ -15,11 +15,11 @@ analysis <- read_rds("../birthorder_wages/analysis.rds") |>
          mom_age_cat = fct_na_value_to_level(mom_age_cat, "missing"))
 
 m <- analysis |>
-  mutate(across(c(afqt, mom_educ, dad_educ, home_learning), list(miss = ~ as.integer(is.na(.x)))),
-         across(c(afqt, mom_educ, dad_educ, home_learning), ~ replace_na(.x, 0)))
+  mutate(across(c(afqt, mom_educ, dad_educ, parent_profmgr, home_learning), list(miss = ~ as.integer(is.na(.x)))),
+         across(c(afqt, mom_educ, dad_educ, parent_profmgr, home_learning), ~ replace_na(.x, 0)))
 
 setFixest_fml(..bg = ~ race + mom_educ + dad_educ + parent_profmgr + home_learning +
-                mom_educ_miss + dad_educ_miss + home_learning_miss,
+                mom_educ_miss + dad_educ_miss + parent_profmgr_miss + home_learning_miss,
               ..med = ~ afqt + educ + afqt_miss)
 
 dir.create("../paper/figures", showWarnings = FALSE)
